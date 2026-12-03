@@ -1,0 +1,62 @@
+services:
+  # Single full-stack service — backend serves frontend dist (recommended for Render)
+  - type: web
+    name: vespera-grid
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: .
+    buildCommand: |
+      cd backend && npm install && npm run build
+      cd ../frontend && npm install && npm run build
+      echo "Full-stack build complete"
+    startCommand: cd backend && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: DB_PATH
+        value: ./data/vespera.db
+    healthCheckPath: /api/health
+    autoDeploy: false
+
+  # Optional: Separate backend API service (if you want split deployment)
+  - type: web
+    name: vespera-grid-backend
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: DB_PATH
+        value: ./data/vespera.db
+    healthCheckPath: /api/health
+    autoDeploy: false
+
+  # Optional: Frontend static site (if using split services)
+  - type: static_site
+    name: vespera-grid-frontend
+    plan: free
+    region: singapore
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    publishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # Set this to your backend URL after backend is deployed
+      # Example: https://vespera-grid-backend.onrender.com/api
+      - key: VITE_API_BASE
+        value: https://vespera-grid-backend.onrender.com/api
+    autoDeploy: false
