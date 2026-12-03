@@ -1,5 +1,4 @@
 services:
-  # Single full-stack service — backend serves frontend dist (recommended for Render)
   - type: web
     name: vespera-grid
     runtime: node
@@ -7,11 +6,16 @@ services:
     region: singapore
     rootDir: .
     buildCommand: |
-      cd backend && npm install --include=dev && npm run build
-      cd ../frontend && npm install --include=dev && npm run build
-      echo "Full-stack build complete"
-    startCommand: cd backend && npm start
+      echo "Node version: $(node -v) NPM: $(npm -v)"
+      cd backend && npm install --include=dev --no-audit --no-fund && npm run build
+      cd ../frontend && npm install --include=dev --no-audit --no-fund && npm run build
+      echo "Full-stack build complete — frontend dist exists: $(ls -lh ../frontend/dist/index.html 2>&1 || ls -lh frontend/dist/index.html || echo 'checking...')"
+      ls -lh frontend/dist/ 2>&1 || ls -lh ../frontend/dist/ 2>&1 || true
+      cd ../backend && ls -lh dist/ 2>&1 | head -n 20
+    startCommand: cd backend && node dist/server.js
     envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
       - key: NODE_ENV
         value: production
       - key: PORT
@@ -23,16 +27,17 @@ services:
     healthCheckPath: /api/health
     autoDeploy: false
 
-  # Optional: Separate backend API service
   - type: web
     name: vespera-grid-backend
     runtime: node
     plan: free
     region: singapore
     rootDir: backend
-    buildCommand: npm install --include=dev && npm run build
-    startCommand: npm start
+    buildCommand: npm install --include=dev --no-audit --no-fund && npm run build
+    startCommand: node dist/server.js
     envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
       - key: NODE_ENV
         value: production
       - key: CORS_ORIGIN
@@ -42,19 +47,20 @@ services:
     healthCheckPath: /api/health
     autoDeploy: false
 
-  # Optional: Frontend static site (if using split)
   - type: static_site
     name: vespera-grid-frontend
     plan: free
     region: singapore
     rootDir: frontend
-    buildCommand: npm install --include=dev && npm run build
+    buildCommand: npm install --include=dev --no-audit --no-fund && npm run build
     publishPath: dist
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
     envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
       - key: VITE_API_BASE
         value: https://vespera-grid-backend.onrender.com/api
     autoDeploy: false
